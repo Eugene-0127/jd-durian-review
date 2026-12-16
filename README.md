@@ -1,4 +1,4 @@
-# 京东榴莲评价工作台 v2
+# 京东榴莲评价工作台 
 
 第一阶段交付。新版在独立目录运行，使用 FastAPI、Uvicorn、Pydantic、SQLite、Playwright、Pillow 和原生 HTML、CSS、JavaScript。本机已完成环境安装和数据库副本迁移。
 
