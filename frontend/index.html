@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>榴莲 / 数据工作台</title>
+<link rel="stylesheet" href="/assets/css/app.css">
+<link rel="stylesheet" href="/assets/css/analysis.css">
+</head>
+<body>
+<div class="app">
+<aside>
+<div class="identity">
+<span class="mark" aria-hidden="true">
+<svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+<path d="m16 3 3 3 4 1 1 4 3 3-1 4 1 4-4 2-2 4-5-1-6 3 1-5-4-3 1-4-2-4 3-3 1-4 4-1Z" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"/>
+<path d="M16 9v12m-5-8 5 4 5-4m-9 5 4 3 4-3" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
+</span>
+<div>
+<div class="brand">榴莲</div>
+</div>
+</div>
+<nav aria-label="工作台">
+<span class="nav-glass" aria-hidden="true">
+</span>
+<span class="nav-group">采集</span>
+<button data-tab="overview" class="active">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+<path d="M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z"/>
+</svg>概览</button>
+<button data-tab="settings" class="">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 7h16 M4 17h16 M8 4v6 M16 14v6"/>
+</svg>采集设置</button>
+<span class="nav-group">数据</span>
+<button data-tab="products" class="">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 7h16v14H4z M8 7V3h8v4"/>
+</svg>商品档案</button>
+<button data-tab="reviews" class="">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+<path d="M3 4h18v13H8l-5 4z"/>
+</svg>评价明细</button>
+<button data-tab="tags" class="">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+<path d="M3 3h9l9 9-9 9-9-9z M7 7h.01"/>
+</svg>标签统计</button>
+<button data-tab="history" class="">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+<path d="M3 12a9 9 0 1 0 3-7 M3 3v5h5 M12 7v5l3 2"/>
+</svg>价格历史</button>
+<button data-tab="data" class="">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+<path d="M12 3v12 M7 10l5 5 5-5 M4 17v4h16v-4"/>
+</svg>数据管理</button>
+<span class="nav-group">分析</span>
+<button data-tab="research">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4">
+<path d="M4 3v17h17M8 16v-4m5 4V7m5 9V4"/>
+</svg>消费喜好分析</button>
+</nav>
+</aside>
+<div class="shell">
+<div class="topbar">
+<span class="crumb">京东平台榴莲数据采集与分析</span>
+<span class="local">
+<time id="clock">
+</time>
+<span id="connection" class="badge">连接中</span>
+</span>
+</div>
+<main>
+<header>
+<div>
+<h1 id="page-title">采集概览</h1>
+</div>
+<button id="export-shortcut">导入 / 导出</button>
+</header>
+<section id="tab-overview" class="tab active">
+<div class="panel command">
+<div class="section-head">
+<h2>采集控制</h2>
+<span id="run-status" class="badge">尚未开始</span>
+</div>
+<div id="run-message">
+</div>
+<div id="attention" class="banner attention" role="status" hidden>
+</div>
+<div class="actions">
+<button class="primary" data-action="start">开始采集</button>
+<button data-action="login">连接 / 登录</button>
+<button data-action="resume">继续任务</button>
+<button class="danger" data-action="stop">停止</button>
+</div>
+</div>
+<div class="stats">
+<div class="stat">
+<span>监测商品</span>
+<strong id="stat-products">0</strong>
+</div>
+<div class="stat">
+<span>有效评价记录</span>
+<strong id="stat-reviews">0</strong>
+</div>
+<div class="stat">
+<span>历史快照</span>
+<strong id="stat-snapshots">0</strong>
+</div>
+<div class="stat">
+<span>本轮新增</span>
+<strong id="stat-new">0</strong>
+</div>
+</div>
+<div class="overview-grid">
+<div class="panel">
+<div class="section-head">
+<h2>正在观察的商品</h2>
+<a href="#" onclick="document.querySelector('[data-tab=products]').click();return false">全部商品 ↗</a>
+</div>
+<div id="featured-products">
+</div>
+</div>
+<div class="panel">
+<h2>标签采集摘要</h2>
+<div id="tag-digest">
+</div>
+</div>
+</div>
+</section>
+<section id="tab-research" class="tab">
+</section>
+<section id="tab-products" class="tab">
+<div class="panel">
+<div class="section-head records-toolbar">
+<a href="/api/export?kind=products">导出商品 CSV ↗</a>
+</div>
+<div id="products-table" class="table-wrap">
+</div>
+</div>
+</section>
+<section id="tab-reviews" class="tab">
+<div class="panel">
+<div class="section-head records-toolbar">
+<a href="/api/export?kind=reviews">导出全部 CSV ↗</a>
+</div>
+<div class="toolbar">
+<input id="review-search" type="search" placeholder="搜索评价内容、追评或规格" aria-label="搜索评价">
+<select id="review-rating" aria-label="筛选评分">
+<option value="">全部评分</option>
+<option value="1">1 星</option>
+<option value="2">2 星</option>
+<option value="3">3 星</option>
+<option value="4">4 星</option>
+<option value="5">5 星</option>
+</select>
+</div>
+<div id="reviews-table" class="table-wrap">
+</div>
+</div>
+</section>
+<section id="tab-tags" class="tab">
+</section>
+<section id="tab-history" class="tab">
+<div class="panel">
+<div class="section-head records-toolbar">
+<a href="/api/export?kind=snapshots">导出快照 ↗</a>
+</div>
+<div id="snapshots-table" class="table-wrap">
+</div>
+</div>
+</section>
+<section id="tab-settings" class="tab">
+<form id="settings-form">
+<div class="panel">
+<h2 class="form-heading">商品范围</h2>
+<div class="grid">
+<label class="field">搜索关键词<input name="keyword" type="text">
+</label>
+<label class="field">每轮商品上限<input name="max_products" type="number" min="1" max="40">
+</label>
+<label class="field">搜索页数（最高 30 页）<input name="search_pages" type="number" min="1" max="30">
+</label>
+<label class="field wide">指定商品 ID 或链接<textarea name="sku_input" placeholder="每行一个商品 ID 或链接">
+</textarea>
+<span class="hint">填写后跳过搜索。超过每轮上限时，点击继续任务处理下一批。</span>
+</label>
+<label class="field wide">排除词<input type="text" name="exclude_words">
+</label>
+<label class="field wide">配送地区 / 价格备注<input type="text" name="region_note">
+</label>
+</div>
+</div>
+<div class="panel">
+<h2 class="form-heading">采集范围与节奏</h2>
+<div class="grid">
+<label class="field">单商品评价上限<input name="max_reviews" type="number" min="1" max="5000">
+</label>
+<label class="field">商品间隔 / 秒<input name="delay_seconds" type="number" min="5" max="600">
+</label>
+<label class="field">分类滚动上限<input name="scroll_rounds" type="number" min="1" max="500">
+</label>
+</div>
+<h3>评价分类</h3>
+<div id="filter-options" class="checks">
+</div>
+<div class="hint">只采勾选项。总条数默认均分，留空的分类均分剩余额度。未确认分类时不会打标。</div>
+<div id="filter-quotas">
+</div>
+</div>
+<div class="panel">
+<h2>采集保护</h2>
+<div class="hint">仅手动启动，每轮最多 40 件。遇到登录或安全验证即暂停，处理后点击「继续任务」。已收到的评价逐条保存到本地数据库。</div>
+</div>
+<div class="actions">
+<button type="submit" class="primary">保存设置</button>
+<button type="button" data-action="start">保存并采集</button>
+<span id="save-status">
+</span>
+</div>
+</form>
+</section>
+<section id="tab-data" class="tab data-section">
+<div class="panel">
+<h2>导出 CSV</h2>
+<div class="exports">
+<a href="/api/export?kind=products">商品</a>
+<a href="/api/export?kind=reviews">评价</a>
+<a href="/api/export?kind=tags">标签统计</a>
+<a href="/api/export?kind=tag_history">油猴采集历史</a>
+<a href="/api/export?kind=snapshots">价格历史</a>
+</div>
+</div>
+</section>
+</main>
+</div>
+</div>
+<div class="toast" id="toast" role="status">
+</div>
+<script src="/assets/js/utils/common.js"></script>
+<script src="/assets/js/api/client.js"></script>
+<script src="/assets/js/components/navigation.js"></script>
+<script src="/assets/js/components/table.js"></script>
+<script src="/assets/js/modules/settings.js"></script>
+<script src="/assets/js/modules/dashboard.js"></script>
+<script src="/assets/js/modules/records.js"></script>
+<script src="/assets/js/modules/tags.js"></script>
+<script src="/assets/js/modules/history.js"></script>
+<script src="/assets/js/modules/research.js"></script>
+<script src="/assets/js/app.js"></script>
+</body></html>
