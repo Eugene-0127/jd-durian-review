@@ -88,5 +88,36 @@ DOM_REVIEWS_JS = r"""() => {
  }).filter(r=>r.content||r.followups.some(a=>a.content)||r.images.length||r.videos.length||r.followups.some(entry=>entry.images.length||entry.videos.length));
 }"""
 
-TAGS_JS = r"""()=>{const root=document.querySelector('[class*="_rateListBox"],.jdc-page-overlay')||document;const rows=[];const seen=new Set();
-for(const e of root.querySelectorAll('[class*="tag-name"],.item')){const count=e.matches('.item')?e.querySelector(':scope > .count'):e.parentElement.querySelector('[class*="tag-comment"],.count');if(!count)continue;const name=(e.matches('.item')?e.querySelector(':scope > div:not(.count)'):e)?.textContent.trim();if(!name||seen.has(name)||name.length>30)continue;seen.add(name);rows.push({name,count:count.textContent.trim()});}return rows;}"""
+TAGS_JS = r"""root => {
+ const rows = new Map();
+ const visible = el => el.getClientRects().length && getComputedStyle(el).visibility === 'visible';
+ const core = /^(全部(?:评价)?|好评|中评|差评|追评|回头客|图\s*\/?\s*视频)$/;
+ const countSuffix = /^(.*?)[\s（(]*(\d[\d.,]*(?:万|亿)?\+?)[）)]?$/;
+ function add(el, name, count, structured = false) {
+   const label = el?.textContent.trim();
+   name = name?.trim();
+   if (!label || !name || name.length > 40 || !visible(el)) return;
+   if (!structured && !count && !core.test(name)) return;
+   if (/^(商品评价|评价|查看全部评价|当前商品|最新|排序|展开|收起)$/.test(name)) return;
+   if (/^全部(?:评价)?$/.test(name)) name = '全部';
+   if (!rows.has(name) || (!rows.get(name).count && count))
+     rows.set(name, {name, count, label});
+ }
+ for (const el of root.querySelectorAll('[class*="tag-name"],.item')) {
+   const item = el.matches('.item');
+   const count = item ? el.querySelector(':scope > .count') : el.parentElement.querySelector('[class*="tag-comment"],.count');
+   const label = item ? el.querySelector(':scope > div:not(.count)') : el;
+   add(label, label?.textContent, count?.textContent.trim() || '', !item);
+ }
+ const firstCard = [...root.querySelectorAll('.jdc-pc-rate-card,.comment-item')].find(visible);
+ const boundary = firstCard?.getBoundingClientRect().top ?? root.getBoundingClientRect().bottom;
+ for (const el of root.querySelectorAll('button,a,[role="button"],[role="tab"],[class*="tag-item"],[class*="tagItem"]')) {
+   if (el.getBoundingClientRect().bottom > boundary + 5) continue;
+   const text = el.textContent.trim();
+   if (text.length > 55) continue;
+   const match = text.match(countSuffix);
+   add(el, match?.[1] || text, match?.[2] || '',
+       el.matches('[class*="tag-item"],[class*="tagItem"]'));
+ }
+ return [...rows.values()];
+}"""

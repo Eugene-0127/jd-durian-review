@@ -17,7 +17,7 @@ function reviewList(rows) {
         const tags = reviewTagChips(r.tags);
         return `<article class="review-row">
       <div class="review-meta"><a href="https://item.jd.com/${esc(r.sku)}.html" target="_blank" rel="noreferrer">${esc(r.sku)}</a>
-        <strong>${r.rating == null ? '评分未知' : esc(r.rating) + ' 星'}</strong>
+        ${starRating(r.rating)}
         ${r.review_date ? '<time>' + esc(r.review_date) + '</time>' : ''}
         ${r.variant ? '<span class="review-spec">' + esc(r.variant) + '</span>' : ''}</div>
       <button class="detail-button" data-detail="reviews" data-index="${i}">详情</button>
@@ -29,6 +29,7 @@ function reviewList(rows) {
 }
 async function loadRecords(kind) {
     const s = recordState[kind], request = s.request = (s.request || 0) + 1;
+    setBusy('#' + kind + '-table', true);
     try {
         const args = new URLSearchParams({ kind, page: s.page, size: 20, q: s.q, rating: s.rating || '', append: s.append || '', tag: s.tag || '' });
         const response = await fetch('/api/records?' + args), result = await response.json();
@@ -46,13 +47,17 @@ async function loadRecords(kind) {
             table('#products-table', ['商品 / SKU', '页面价格', '店铺', '操作'], result.rows.map((r, i) => [
                 `<a href="https://item.jd.com/${esc(r.sku)}.html" target="_blank" rel="noreferrer">${esc(r.title || r.sku)}</a><div class="record-sub">${esc(r.sku)}</div>`,
                 esc(listingFields(r).price) || '—', esc(r.shop) || '—', `<button class="detail-button" data-detail="products" data-index="${i}">详情</button>`
-            ]));
+            ]), [1]);
         }
         renderPager('#' + kind + '-pager', result, s, () => loadRecords(kind));
     }
     catch (error) {
         if (request === s.request)
             toast(error.message, true);
+    }
+    finally {
+        if (request === s.request)
+            setBusy('#' + kind + '-table', false);
     }
 }
 function listingFields(row) {

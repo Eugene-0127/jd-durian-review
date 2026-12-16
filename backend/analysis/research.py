@@ -86,24 +86,7 @@ EMPTY_TEXT = {
 }
 
 
-def product_form(row):
-    title = row["title"] or ""
-    if re.search(r"榴莲.{0,8}(?:树苗|果苗|种苗|苗木|盆栽)|(?:树苗|果苗|种苗|苗木).{0,8}榴莲", title):
-        return "榴莲树苗"
-    try:
-        declared = json.loads(row["detail"] or "{}").get("product_form", "")
-    except (ValueError, AttributeError, TypeError):
-        declared = ""
-    if declared in ("榴莲树苗", "鲜整果", "鲜果肉", "冷冻榴莲"):
-        return declared
-    for pattern, form in (
-        (r"冷冻|液氮|冻果", "冷冻榴莲"),
-        (r"鲜果肉|鲜榴莲肉|冰鲜果肉|鲜切果肉", "鲜果肉"),
-        (r"鲜整果|新鲜整|鲜榴莲整果|整颗果|整果|1个装|只发1个果", "鲜整果"),
-    ):
-        if re.search(pattern, title):
-            return form
-    return "形态未确定"
+SEEDLING_TITLE = re.compile(r"榴莲.{0,8}(?:树苗|果苗|种苗|苗木|盆栽)|(?:树苗|果苗|种苗|苗木).{0,8}榴莲")
 
 
 def clean_name(text):
@@ -251,19 +234,19 @@ def _base(store):
     with store.connect() as db:
         db.execute("BEGIN")
         products = list(db.execute("SELECT sku,title,detail FROM active_products"))
-        forms = {row["sku"]: product_form(row) for row in products}
+        seedlings = {p["sku"] for p in products if SEEDLING_TITLE.search(p["title"] or "")}
         annotations = {row["identity"]: row for row in db.execute("SELECT * FROM research_annotations")}
         records = defaultdict(list)
         for row in db.execute(
             "SELECT r.*,l.identity FROM active_reviews r JOIN review_links l USING(sku,review_key) ORDER BY r.sku,r.review_key"
         ):
-            if "榴莲树苗" in (forms.get(row["sku"]), forms.get(row["reference_sku"])):
+            if row["sku"] in seedlings or row["reference_sku"] in seedlings:
                 continue
             review = dict(row)
             if review["source"] == "normal_browser_import":
                 review["content"] = review_text(html.unescape(review["content"]))[0]
             records[row["identity"]].append(review)
-    sku_variety, identify = variety_catalog([p for p in products if forms[p["sku"]] != "榴莲树苗"])
+    sku_variety, identify = variety_catalog([p for p in products if p["sku"] not in seedlings])
     resolved = []
     template_counts = Counter()
     for key, copies in records.items():
@@ -281,7 +264,6 @@ def _base(store):
         name, row["variety_basis"] = resolve_variety(copies, sku_variety, identify)
         resolved.append((key, copies, blank, fingerprint, name))
     return {
-        "forms": forms,
         "annotations": annotations,
         "resolved": resolved,
         "template_counts": template_counts,
@@ -298,7 +280,7 @@ def analyze(store, args):
 def _analyze(store, args):
     # 基础数据按数据代数缓存；切换品种、状态、翻页只需在内存中过滤。
     base = store.memo("research-base", lambda: _base(store))
-    forms, annotations = base["forms"], base["annotations"]
+    annotations = base["annotations"]
     resolved, template_counts, sku_variety = base["resolved"], base["template_counts"], base["sku_variety"]
     selected = args.get("variety", [""])[0]
     status = args.get("status", ["flagged"])[0]
@@ -322,13 +304,10 @@ def _analyze(store, args):
         excluded = decision == "exclude" or (decision == "auto" and bool(reason))
         score, basis = preference(copies, annotation["score"] if annotation else None)
         text = row["content"] + "\n" + (row["append_text"] or "")
-        form_options = {forms.get(copy["reference_sku"], "形态未确定") for copy in copies}
-        form = next(iter(form_options)) if len(form_options) == 1 else "形态未确定"
         item = {
             "identity": key,
             "variety": name,
             "variety_basis": row["variety_basis"],
-            "form": form,
             "region": annotation["region"] if annotation and annotation["region"] else "未知",
             "score": score,
             "basis": basis,
@@ -379,7 +358,6 @@ def _analyze(store, args):
         "basis": Counter(row["basis"] for row in samples),
         "by_variety": groups(samples, "variety"),
         "variety_basis": Counter(row["variety_basis"] for row in samples),
-        "by_form": groups(samples, "form"),
         "by_region": groups(samples, "region"),
         "words": sorted(words.items(), key=lambda item: (-item[1], item[0])),
         "glossary": list(SENSORY.items()),

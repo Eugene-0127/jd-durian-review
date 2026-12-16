@@ -19,5 +19,5 @@ function runSummary(message) {
     const labels = { done: '完成', partial: '部分完成（已有采集数据已保存）', failed: '失败', pending: '待采集', running: '采集中' };
     return `${labels[m[1]]}：${m[2]} 件商品`;
 }
-const titles = { overview: '采集工作台', research: '消费喜好分析', settings: '采集设置', products: '商品档案', reviews: '评价明细', history: '价格历史', tags: '标签统计', data: '数据管理' };
+const titles = { overview: '采集概览', research: '消费喜好分析', settings: '采集设置', products: '商品档案', reviews: '评价明细', history: '价格历史', tags: '标签统计', data: '数据管理', help: '使用说明' };
 function toast(text, error = false) { const el = $('#toast'); el.textContent = text; el.className = 'toast' + (error ? ' error' : ''); el.style.display = 'block'; clearTimeout(window.toastTimer); window.toastTimer = setTimeout(() => el.style.display = 'none', 6000); }

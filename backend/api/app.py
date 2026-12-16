@@ -37,7 +37,7 @@ def create_app(data_dir=DATA, port=PORT, start_worker=True):
             if co.thread:
                 co.thread.join(timeout=55)
 
-    app = FastAPI(title="京东榴莲评价工作台", version="2.0.0", lifespan=lifespan, redoc_url=None)
+    app = FastAPI(title="京东榴莲评价工作台", version="1.0.0", lifespan=lifespan, redoc_url=None)
     app.state.token = secrets.token_urlsafe(32)
     app.state.server = None
     hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}

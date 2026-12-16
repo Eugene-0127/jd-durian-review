@@ -34,12 +34,12 @@
         </div>
     </div>
     <div class="panel"><h2>品种喜好对比</h2><div id="research-groups" class="table-wrap"></div></div>
-    <div class="panel"><h2>商品形态喜好对比</h2><div id="research-forms" class="table-wrap"></div></div>
     <div class="panel"><h2>购买体验因素</h2><p class="quiet">喜欢及以上比例按提到该因素且已分级的评价计算。</p><div id="research-factors" class="table-wrap"></div></div>
     <div class="research-grid">
       <div class="panel"><h2>感官维度</h2><div id="research-radar-wrap"><canvas id="research-radar" width="860" height="620"></canvas><div id="research-radar-tooltip" aria-hidden="true" hidden></div></div><div id="research-sensory" class="research-chart-values"></div></div>
-      <div class="panel"><h2>风味关键词</h2><div id="research-cloud" class="research-cloud"></div><details><summary>感官维度词表</summary><div id="research-glossary" class="table-wrap"></div></details></div>
+      <div class="panel"><h2>风味关键词</h2><div id="research-cloud" class="research-cloud"></div></div>
     </div>
+    <div class="panel"><h2>感官维度词表</h2><p class="quiet">每个感官维度对应的常见日常用词，用于识别评价中的描述。</p><div id="research-glossary" class="table-wrap glossary-wrap"></div></div>
     <div class="panel"><h2>消费者地区分布</h2><p id="research-region-note" class="quiet"></p><div id="research-regions" class="table-wrap"></div></div>
     <div class="panel">
       <h2>评价复核</h2>
@@ -383,12 +383,8 @@
         drawRadar(data.sensory, total);
         drawWordCloud(data.words, total);
         table('#research-glossary', ['感官维度', '识别的日常用词'], data.glossary.map(([name, words]) => [esc(name), words.map(esc).join('、')]));
-        for (const [id, name, groups] of [
-            ['#research-groups', '品种', data.by_variety], ['#research-forms', '商品形态', data.by_form || []]
-        ]) {
-            table(id, [name, '纳入评价', '样本占比', '未分级', ...data.levels], groups.map(g => [esc(g.name), g.total, formatPercent(g.total, total), g.unknown,
-                ...g.counts.map(n => `${formatPercent(n, g.scored)} (${n})`)]));
-        }
+        table('#research-groups', ['品种', '纳入评价', '样本占比', '未分级', ...data.levels], data.by_variety.map(g => [esc(g.name), g.total, formatPercent(g.total, total), g.unknown,
+            ...g.counts.map(n => `${formatPercent(n, g.scored)} (${n})`)]));
         table('#research-factors', ['因素', '提及条数', '提及率', '已分级', '喜欢及以上'], data.factors.map(g => [esc(g.name), g.total, formatPercent(g.total, total), g.scored,
             formatPercent(g.counts.slice(4).reduce((sum, n) => sum + n, 0), g.scored)]));
         const known = data.by_region.filter(g => g.name !== '未知');

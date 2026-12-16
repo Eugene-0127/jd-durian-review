@@ -49,10 +49,72 @@ function hydrate(config) {
     form.querySelectorAll('[name=filter]').forEach(e => e.checked = config.filters.includes(e.value));
     renderQuotas(config.filter_limits || {});
     hydrated = true;
+    savedBaseline = JSON.stringify(settings());
+    updateDirty();
 }
-$('#settings-form').onsubmit = async (e) => { e.preventDefault(); try {
+// Inline validation for numeric fields, and an unsaved-changes indicator.
+let savedBaseline = null;
+const settingsForm = $('#settings-form');
+function validateField(input) {
+    const label = input.closest('label.field');
+    let message = '';
+    if (input.type === 'number' && input.value !== '') {
+        const value = Number(input.value);
+        if (input.min !== '' && value < Number(input.min))
+            message = `不能小于 ${input.min}`;
+        else if (input.max !== '' && value > Number(input.max))
+            message = `不能大于 ${input.max}`;
+    }
+    input.setAttribute('aria-invalid', String(Boolean(message)));
+    input.classList.toggle('is-invalid', Boolean(message));
+    if (label) {
+        let error = label.querySelector('.field-error');
+        if (!error) {
+            error = document.createElement('span');
+            error.className = 'field-error';
+            label.append(error);
+        }
+        error.textContent = message;
+    }
+    return !message;
+}
+function validateAll() {
+    let ok = true;
+    for (const input of settingsForm.querySelectorAll('input[type=number]'))
+        ok = validateField(input) && ok;
+    if (!ok)
+        settingsForm.querySelector('.is-invalid')?.focus();
+    return ok;
+}
+function isDirty() {
+    return savedBaseline !== null && JSON.stringify(settings()) !== savedBaseline;
+}
+function updateDirty() {
+    if (savedBaseline === null)
+        return;
+    const dirty = isDirty(), status = $('#save-status');
+    status.textContent = dirty ? '有未保存的修改' : '所有修改已保存';
+    status.classList.toggle('is-dirty', dirty);
+}
+settingsForm.addEventListener('input', event => {
+    if (event.target.matches('input[type=number]'))
+        validateField(event.target);
+    updateDirty();
+});
+settingsForm.addEventListener('change', updateDirty);
+window.addEventListener('beforeunload', event => {
+    if (isDirty()) {
+        event.preventDefault();
+        event.returnValue = '';
+    }
+});
+$('#settings-form').onsubmit = async (e) => { e.preventDefault(); if (!validateAll()) {
+    toast('请先修正标红的字段', true);
+    return;
+} try {
     await api('settings', settings());
-    $('#save-status').textContent = '设置已保存';
+    savedBaseline = JSON.stringify(settings());
+    updateDirty();
     await refresh();
     toast('设置已保存');
 }
@@ -62,7 +124,11 @@ catch (e) {
 document.querySelectorAll('[data-action]').forEach(b => b.onclick = async () => { b.dataset.submitting = '1'; b.disabled = true; try {
     const action = b.dataset.action;
     if (action === 'start') {
+        if (!validateAll())
+            throw Error('请先修正标红的字段');
         await api('settings', settings());
+        savedBaseline = JSON.stringify(settings());
+        updateDirty();
     }
     await api(action);
     toast(action === 'login' ? '正在打开 Edge，请在浏览器中登录京东' : action === 'stop' ? '已发出停止请求' : '任务已提交');

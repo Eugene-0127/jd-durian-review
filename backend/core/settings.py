@@ -72,14 +72,14 @@ def validate_settings(data):
     return out
 
 
-def filter_quotas(config):
+def filter_quotas(config, *, allow_empty=False):
     """计算每个评价分类的采集上限。
     用户指定了上限的分类直接使用；其余分类把"总上限 - 已指定之和"均分，余数按界面顺序分配。"""
     selected = config["filters"]
     limits = dict(config.get("filter_limits", {}))
     automatic = [k for k in selected if k not in limits]
     rest = config["max_reviews"] - sum(limits.values())
-    if rest < len(automatic):
+    if rest < 0 or (not allow_empty and rest < len(automatic)):
         raise ValueError("总上限不足，请为每个自动分类至少预留 1 条")
     if automatic:
         count, extra = divmod(rest, len(automatic))

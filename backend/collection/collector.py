@@ -344,12 +344,12 @@ class BrowserCollector:
                     return True
         return False
 
-    def filter_selected(self, area, name):
+    def filter_selected(self, area, label):
         # 切换未得到确认时，绝不能把上一个分类的结果记到当前分类名下。
         return area.evaluate(
-            """(root, name) => {
+            """(root, label) => {
             const labels = [...root.querySelectorAll('button,li,span,div,a')].filter(
-                n => n.getClientRects().length && n.textContent.trim()===name);
+                n => n.getClientRects().length && n.textContent.trim()===label);
             return labels.some(n=>{
                 for(let i=0; n && n!==root && i<4; i++,n=n.parentElement){
                     if(n.matches('[aria-selected="true"],[aria-pressed="true"],[aria-checked="true"],[data-active="true"]')
@@ -358,7 +358,7 @@ class BrowserCollector:
                 return false;
             });
         }""",
-            name,
+            label,
         )
 
     def open_reviews(self):
@@ -524,14 +524,16 @@ class BrowserCollector:
             self.check_access()
             if not self.open_reviews():
                 return "skipped", "评价区未加载，已跳过该商品。"
-            tags = self.page.evaluate(TAGS_JS)
-            displayed = {tag["name"]: tag["count"] for tag in tags}
-            plan = list(self.config["filters"])
-            limits = filter_quotas(self.config)
+            area = self.overlay()
+            tags = {tag["name"]: tag for tag in area.evaluate(TAGS_JS)} if area else {}
+            configured = self.config["filters"]
+            default = ["全部"] if "全部" in configured and "全部" not in tags else []
+            plan = list(dict.fromkeys([*default, *tags, *configured]))
+            limits = filter_quotas({**self.config, "filters": plan}, allow_empty=True)
             for name in plan:
                 self.store.execute(
                     "INSERT OR REPLACE INTO tag_runs VALUES(?,?,?,?,?)",
-                    (self.run_id, sku, name, displayed.get(name, ""), "等待"),
+                    (self.run_id, sku, name, tags.get(name, {}).get("count", ""), "等待"),
                 )
             stop_notes = []
             for filter_name in plan:
@@ -543,6 +545,12 @@ class BrowserCollector:
                 if filter_name == "全部":
                     aliases.add("页面默认")
                 self.tag_keys = {row["review_key"] for row in previous if row["filter_name"] in aliases}
+                if not self.tag_cap:
+                    self.store.execute(
+                        "UPDATE tag_runs SET status='未分配样本额度' WHERE run_id=? AND sku=? AND name=?",
+                        (self.run_id, sku, filter_name),
+                    )
+                    continue
                 if len(self.tag_keys) >= self.tag_cap:
                     self.store.execute(
                         "UPDATE tag_runs SET status='已达到分类上限' WHERE run_id=? AND sku=? AND name=?",
@@ -550,11 +558,12 @@ class BrowserCollector:
                     )
                     continue
                 area = self.overlay()
-                if filter_name != "全部" or "全部" in displayed or plan.index(filter_name) > 0:
+                label = tags.get(filter_name, {}).get("label", filter_name)
+                if filter_name != "全部" or "全部" in tags or plan.index(filter_name) > 0:
                     if (
                         not area
-                        or not self.click_text([filter_name], area)
-                        or not self.filter_selected(area, filter_name)
+                        or not self.click_text([label], area)
+                        or not self.filter_selected(area, label)
                     ):
                         warnings.append(f"未切换到{filter_name}，未将默认结果标记为该分类")
                         self.store.execute(

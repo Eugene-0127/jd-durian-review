@@ -90,12 +90,16 @@ class PipelineTests(unittest.TestCase):
         with patch("backend.services.coordinator.BrowserCollector", return_value=fixture):
             self.co.execute(self.store.rows("select * from runs where status='queued'")[0])
 
-    def test_selected_only(self):
-        run = self.begin(filters=["好评"])
-        f = PageFixture(self.store, run, {"差评": [1, 2], "好评": [3, 4, 5]})
-        self.execute(f)
-        self.assertEqual(f.visited, ["好评"])
-        self.assertEqual(query(self.store, "tags", {})["rows"][0]["collected"], 2)
+    def test_collects_discovered_tags_beyond_configured_filters(self):
+        categories = {"差评": [1], "好评": [2], "果肉饱满": [3], "甜度适中": [4],
+                      "香气浓郁": [5], "包装完好": [6]}
+        run = self.begin(filters=["好评"], max_reviews=len(categories))
+        fixture = PageFixture(self.store, run, categories)
+        self.execute(fixture)
+        self.assertEqual(fixture.visited, list(categories))
+        rows = query(self.store, "tags", {})["rows"]
+        self.assertEqual({row["name"]: row["collected"] for row in rows},
+                         dict.fromkeys(categories, 1))
         self.assertEqual(self.co.last_result["status"], "done")
 
     def test_caps(self):

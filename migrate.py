@@ -1,5 +1,3 @@
-"""从停止写入的旧版数据库创建 v2 副本。任何已有的目标文件都不会被覆盖。"""
-
 import hashlib
 import json
 import os

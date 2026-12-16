@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         京东平台榴莲数据采集与分析
 // @namespace    local.jd.durian
-// @version      2.7.0
+// @version      2.8.0
 // @description  先采商品详情和媒体，再逐个点击评价分类/口感标签；导出规格、图文视频、标签关联及词云语料。
 // @match        https://*.jd.com/*
 // @match        https://jd.com/*
@@ -289,16 +289,11 @@
       /^(?:[^\d]{0,10})\s*[￥¥]?\s*(\d[\d,]*(?:\.\d{1,2})?)(?:\s*元)?$/)?.[1]).find(Boolean)||'';
     const selectedVariant=text('.specification-item-sku--selected,#choose-attrs .selected,[class*="specification-item"][aria-checked="true"]').join('；');
     const deliveryRegion=text('#store-selector .text,.store-selector .text,[class*="address-selector"] [class*="address-text"]')[0]||'';
-    const productForm=[
-      [/榴莲.{0,8}(?:树苗|果苗|种苗|苗木|盆栽)/,'榴莲树苗'],
-      [/冷冻|液氮|冻果/,'冷冻榴莲'],[/鲜果肉|鲜榴莲肉|冰鲜果肉|鲜切果肉/,'鲜果肉'],
-      [/鲜整果|新鲜整|整颗果|整果|1个装|只发1个果/,'鲜整果']
-    ].find(([pattern])=>pattern.test(title))?.[1]||'';
     return {
       price:delisted?'商品已下架':price('.page-right-price .product-price--main,.summary-price .price,.p-price .price,[data-price-type="current"]'),
       originalPrice:delisted?'':price('.page-right-price del,[class*="original-price"],[data-price-type="original"]'),
       couponPrice:delisted?'':price('.page-right-price [class*="coupon-price"],[data-price-type="coupon"]'),
-      selectedVariant:delisted?'商品已下架':selectedVariant, deliveryRegion, productForm,
+      selectedVariant:delisted?'商品已下架':selectedVariant, deliveryRegion,
       delivery:text('#store-prompt,#summary-stock,[class*="delivery-info"]')[0]||'',
       promotion:text('#summary-promotion,.summary-promotion,[class*="promotion-info"]')[0]||''
     };
@@ -350,6 +345,11 @@
   }
   const reviewHeading=/^(商品评价|全部评价)(?:\s*[（(][^）)]*[）)])?$/;
   function reviewDialogs() {
+    for (const selector of ['[class*="_rateListBox"]', '.jdc-page-overlay', '#comment']) {
+      const panel = [...document.querySelectorAll(selector)].find(el =>
+        visible(el) && el.querySelector('.jdc-pc-rate-card,.comment-item,[class*="tag-name"]'));
+      if (panel) return [panel];
+    }
     const roots=new Set();
     const headings=[...document.querySelectorAll('div,span,h2,h3,h4')].filter(e=>
       !e.closest('#durian-panel')&&e.children.length<2&&reviewHeading.test(e.textContent.trim())&&visible(e));
@@ -378,6 +378,8 @@
         if (/[*＊]{2,}/.test(root.textContent) && root.textContent.length>50) { scopes.push(root); break; }
       }
     }
+    const cards = scopes.flatMap(scope => [...scope.querySelectorAll('.jdc-pc-rate-card')]).filter(visible);
+    if (cards.length) return [...new Set(cards)];
     const roots = new Set();
     for (const scope of scopes) {
       const names = [...scope.querySelectorAll('span,div,a,p')].filter(e =>
@@ -443,7 +445,7 @@
       const content=modernContent(el);
       return {id:el.getAttribute('data-comment-id')||'',content,time:modernMetadata(el,content).time,...mediaFields(el)};
     }).filter(a=>a.content||a.images.length||a.videos.length);
-    const classic = [...document.querySelectorAll('#comment .comment-item, .comment-list .comment-item')].map(c => {
+    const classic = [...(dialogs[0] || document).querySelectorAll('.comment-item')].filter(visible).map(c => {
       const star = c.querySelector('.comment-star');
       const reply=c.querySelector(replySelector);
       const append=followups(c);
@@ -455,13 +457,14 @@
         time:c.querySelector('.order-info')?.textContent?.match(/\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}/)?.[0] || '',
         spec:c.querySelector('.order-info')?.textContent?.trim() || '', region:'', source:'页面可见文本',
         ...mediaFields(c,appendSelector+','+replySelector),append};
-    }).filter(r => r.content||r.images.length||r.videos.length);
-    if (classic.length && !dialogs.length) return classic;
+    }).filter(r => r.content||r.images.length||r.videos.length||r.append.length);
+    if (classic.length) return classic;
     const seen=new Set();
     return modernReviewRoots(dialogs).map(root=>{
-      const [content,reply]=splitReviewText(modernContent(root,true));
+      const body = root.querySelector('.jdc-pc-rate-card-main-desc,[class*="rate-card-main-desc"]');
+      const [content,reply]=splitReviewText(body?.textContent.trim() || modernContent(root,true));
       const append=followups(root);
-      return {sku:currentSku(),id:root.getAttribute('data-comment-id')||root.getAttribute('data-guid')||'',
+      return {sku:currentSku(),id:root.getAttribute('data-comment-id')||root.getAttribute('data-guid')||root.getAttribute('data-id')||'',
         referenceId:root.getAttribute('data-reference-sku')||root.getAttribute('data-purchased-sku')||'',
         sellerReply:root.querySelector(replySelector)?.textContent.trim()||reply,
         categories:reviewTags([...root.querySelectorAll('[data-comment-tag],[data-review-tag]')]
@@ -469,10 +472,22 @@
         content,...modernMetadata(root,content),region:'',source:'新版页面可见评价（未提供评分/规格则留空）',
         ...mediaFields(root,appendSelector+','+replySelector),append};
     }).filter(r=>{
-      if(!r.content&&!r.images.length&&!r.videos.length)return false;
+      if(!r.content&&!r.images.length&&!r.videos.length&&!r.append.length)return false;
       const signature=[r.id,r.content,r.time,r.spec,...r.images,...r.videos].join('|');
       if(seen.has(signature))return false;seen.add(signature);return true;
     });
+  }
+  function reviewCategories(row) {
+    const tags = new Set(reviewTags(row.categories));
+    const hasMedia = [row, ...(row.append || [])].some(part =>
+      part.images?.some(url => url && !isReviewIcon(url)) || part.videos?.some(Boolean));
+    if (hasMedia) tags.add('图/视频');
+    return [...tags];
+  }
+  function platformReviews(rows) {
+    return rows.map(row => ({...row, categories: reviewCategories(row)}))
+      .filter(row => row.categories.some(tag =>
+        !['全部', '全部评价', '浏览器导入'].includes(tag) && !tag.startsWith('页面')));
   }
   function mergeReviewRows(rows, incoming, sku, filter, sampled = new Set(), limit = 0) {
     let count=0, gained=0, changed=false;
@@ -497,6 +512,7 @@
     };
     const day=value=>String(value||'').match(/^(?:(\d{4})-)?(\d{2}-\d{2})/);
     for(const row of incoming){
+      row.categories = reviewCategories(row);
       const key=norm(splitReviewText(row.content)[0]), date=day(row.time);
       const candidates=(texts.get(key)||[]).filter(r=>{
         if(r.id&&row.id)return r.id===row.id;
@@ -575,10 +591,32 @@
     const rect=dialog.getBoundingClientRect();
     const boundary=first?Math.max(first.getBoundingClientRect().top,rect.top+240):rect.bottom;
     const result=new Map();
+    // Prefer separate label and count nodes, including tags with no count.
+    for (const el of dialog.querySelectorAll('[class*="tag-name"],.item,[class*="tag-item"],[class*="tagItem"],[role="tab"],[role="button"]')) {
+      if (!visible(el) || el.closest('.jdc-pc-rate-card,.comment-item,#durian-panel')) continue;
+      const item = el.matches('.item');
+      const label = item ? el.querySelector(':scope > div:not(.count)') : el;
+      const counter = item ? el.querySelector(':scope > .count') :
+        el.parentElement.querySelector(':scope > [class*="tag-comment"],:scope > .count');
+      if (!label || (item && !counter)) continue;
+      if (el.querySelector('[class*="tag-name"]')) continue;
+      const display = label.textContent.trim();
+      if (!display || display.length > 55) continue;
+      const parsed = filterLabel(display);
+      const name = counter ? display : parsed.name;
+      const count = counter?.textContent.trim() || parsed.count;
+      if (!name || /^(商品评价|最新|当前商品|回复|关闭|收起|展开|查看全部评价)$/.test(name)) continue;
+      const isCore = /^(全部|图\/视频|图视频|追评|回头客|好评|中评|差评)$/.test(name);
+      if (!count && !isCore && !el.matches('[class*="tag-name"],[class*="tag-item"],[class*="tagItem"]')) continue;
+      result.set(name, {name, display, count, type:isCore?'分类':'口感/平台标签', element:label});
+    }
+    const structured = new Set(result.keys());
     for(const e of scope.querySelectorAll('button,a,div,span,li')){
+      if (e.closest('.jdc-pc-rate-card,.comment-item,#durian-panel')) continue;
       const display=e.textContent.trim();
       if(!visible(e)||e.children.length>2||!display||display.length>38||(scope===dialog&&e.getBoundingClientRect().bottom>boundary+5))continue;
       const {name,count:shownCount}=filterLabel(display);
+      if (structured.has(name)) continue;
       if(e===title||/^(商品评价|最新|当前商品|京东|回复|关闭|收起|展开)$/.test(name)||name.length<2||/^\d/.test(name))continue;
       const isCore=/^(全部|图\/视频|图视频|追评|回头客|好评|中评|差评)$/.test(name);
       const count=shownCount||
@@ -591,7 +629,12 @@
   }
   function filterSelected(e){
     if(!e)return false;
-    if(e.getAttribute('aria-selected')==='true'||e.getAttribute('aria-pressed')==='true'||/(^|[-_\s])(active|selected|checked)([-_\s]|$)/i.test(e.className))return true;
+    for (let node=e, depth=0; node && depth<4; node=node.parentElement, depth++) {
+      if (node.matches('[role="dialog"],[class*="_rateListBox"],.jdc-page-overlay,#comment')) break;
+      if (node.matches('[aria-selected="true"],[aria-pressed="true"],[aria-checked="true"],[data-active="true"]') ||
+          /(^|[-_\s])(active|selected|checked)([-_\s]|$)/i.test(node.className)) return true;
+      if (node.matches('[aria-selected="false"],[aria-pressed="false"],[aria-checked="false"],[data-active="false"]')) return false;
+    }
     const style=getComputedStyle(e),rgb=style.color.match(/\d+/g)?.map(Number)||[];
     const bg=style.backgroundColor.match(/\d+/g)?.map(Number)||[];
     return (rgb.length>=3&&rgb[0]>rgb[1]+60&&rgb[0]>rgb[2]+40)||
@@ -603,7 +646,8 @@
     const button=filterButtons().find(f=>f.name===name)?.element;
     if(!button)return false;
     generation++;captured=[];
-    button.click();await delay(3500);
+    if (!filterSelected(button)) button.click();
+    await delay(3500);
     for(let i=0;i<8;i++){
       if(!running())return false;
       const current=filterButtons().find(f=>f.name===name)?.element;
@@ -648,7 +692,7 @@
       return;
     }
     await delay(2500);
-    const filters=filterButtons();
+    const filters=filterButtons().sort((a,b) => Number(a.name==='全部') - Number(b.name==='全部'));
     const s=get();s.products[currentSku()].tags=filters.map(({element,...f})=>f);save(s);
     if(!filters.length){status('未识别弹窗分类按钮，已暂停，请导出诊断。');return;}
     for(const filter of filters){
@@ -666,6 +710,11 @@
       for(let round=0;state.pages===0||round<state.pages;round++){
         if(!running()){record('已停止','用户停止或任务已暂停');return;}
         await expandReviewText();
+        const current = filterButtons().find(item => item.name === filter.name);
+        if (!current || !filterSelected(current.element)) {
+          reason = '分类选中状态已变化，停止当前标签采集';
+          break;
+        }
         const result=flush(sampled,state.perFilter);
         if(!result){record('已停止','用户停止或任务已暂停');return;}
         for(const position of result.observed)sampled.add(position);
@@ -681,7 +730,10 @@
         if(!await loadMoreReviews(dialog,scrollers)){reason='没有可识别的滚动容器/下一页';break;}
       }
       record(readable?'已采样':'未读取到评价',reason);
-      if(!readable){status('弹窗已打开但未读取到评价，已暂停。请导出诊断。');return;}
+      if (!readable && !reviewDialogs().length) {
+        status('评价弹窗已关闭，采集暂停。请重新打开评价后继续。');
+        return;
+      }
     }
     const finished=get();finished.products[currentSku()].reviewCaptureFinishedAt=new Date().toISOString();save(finished);
     goNext();
@@ -752,7 +804,12 @@
     const dataset={schemaVersion:'2.1',exportedAt:new Date().toISOString(),filterRuns};
     if(forPlatform){
       dataset.products=Object.values(products).map(({detailHtml, ...product})=>product);
-      dataset.reviews=rows;
+      dataset.reviews=platformReviews(rows);
+      if (!dataset.reviews.length) {
+        status('没有带具体标签的评价，请检查分类采集记录或导出完整数据。');
+        return;
+      }
+      status(`平台导出 ${dataset.reviews.length} 条，跳过 ${rows.length-dataset.reviews.length} 条无具体标签评价。`);
     }else{
       Object.assign(dataset,{products:Object.values(products),reviews:rows.map(r=>({...r,exportReviewId:reviewId(r)})),
         media:mediaManifest(),downloads:downloadResults,
@@ -1145,7 +1202,7 @@
         </section>
         <section role="tabpanel" id="durian-section-export" aria-labelledby="durian-tab-export" hidden>
           ${card(`<h3>评价与商品</h3><div id="durian-data-actions" class="durian-grid">
-            <button type="button" class="durian-primary durian-wide" id="durian-platform">导出供平台导入</button>
+            <button type="button" class="durian-primary durian-wide" id="durian-platform">导出供平台导入（仅含有标签的评价）</button>
             <button type="button" id="durian-csv">导出 CSV</button>
             <button type="button" id="durian-json">导出完整 JSON</button>
           </div><p class="durian-muted">评价 CSV 中的疑似刷评仅作标记。</p>`)}

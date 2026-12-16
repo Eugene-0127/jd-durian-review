@@ -27,7 +27,12 @@ def _database_part(store, brief):
                 "FROM active_products p ORDER BY last_seen DESC LIMIT 100"
             )
         ]
-        tags = [dict(r) for r in db.execute(tag_counts_sql() + " ORDER BY t.run_id DESC LIMIT 100")]
+        tag_query = tag_counts_sql()
+        if brief:
+            tag_query += (
+                " WHERE t.run_id = (SELECT max(tr.run_id) FROM tag_runs tr JOIN active_products USING(sku))"
+            )
+        tags = [dict(r) for r in db.execute(tag_query + " ORDER BY t.run_id DESC" + ("" if brief else " LIMIT 100"))]
         records = {}
         if not brief:
             records = {

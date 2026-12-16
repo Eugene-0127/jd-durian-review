@@ -164,7 +164,6 @@ def product_details(db, sku, product, shop):
         ("selectedVariant", "selected_variant"),
         ("delivery", "delivery"),
         ("promotion", "promotion"),
-        ("productForm", "product_form"),
         ("originalPrice", "original_price"),
         ("couponPrice", "coupon_price"),
     ):
@@ -223,7 +222,6 @@ def browser_snapshots(db, run, sku, product, item):
                 ("promotion", "promotion"),
                 ("originalPrice", "original_price"),
                 ("couponPrice", "coupon_price"),
-                ("productForm", "product_form"),
             )
         }
         if offer is product:

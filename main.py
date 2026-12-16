@@ -1,5 +1,3 @@
-"""双击入口。先占用本机端口，保证只有一个工作线程运行。"""
-
 import argparse
 import json
 import socket
